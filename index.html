@@ -28,7 +28,7 @@ window.VV_HOSTED=true;
  const DOMAIN='voidvanguard.example.com',V='12.12.1';
  let resolveReady;const ready=new Promise(r=>resolveReady=r);
  window.claude={use:async n=>{const c=await ready;return c?(c[n]||null):null}};
- const libs=['app','auth','firestore','database'];
+ const libs=['app','app-check','auth','firestore','database'];
  const load=(name)=>new Promise((res,rej)=>{const urls=[`https://www.gstatic.com/firebasejs/${V}/firebase-${name}-compat.js`,`https://cdnjs.cloudflare.com/ajax/libs/firebase/${V}/firebase-${name}-compat.min.js`];let i=0;const go=()=>{const sc=document.createElement('script');sc.src=urls[i];sc.onload=res;sc.onerror=()=>{sc.remove();if(++i<urls.length)go();else rej(new Error('load '+name))};document.head.appendChild(sc)};go()});
  const cfgOk=()=>window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey&&!/PASTE/.test(window.FIREBASE_CONFIG.apiKey);
  const $a=id=>document.getElementById(id);
@@ -74,13 +74,16 @@ window.VV_HOSTED=true;
   resolveReady({user,db,room});$a('auth').hidden=true;
   const go=()=>window.dispatchEvent(new CustomEvent('vv-login',{detail:{name,disp}}));if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else setTimeout(go,0)}
  /* smart chat on the hosted copy: Gemini through Firebase AI Logic, protected by App Check (reCAPTCHA v3) */
- let AIM=null;if(window.RECAPTCHA_KEY)window.__vvAI=async prompt=>{if(!AIM){const b=`https://www.gstatic.com/firebasejs/${V}/`;const[A,AI,AC]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-ai.js'),import(b+'firebase-app-check.js')]);const app=A.initializeApp(window.FIREBASE_CONFIG,'vvai');AC.initializeAppCheck(app,{provider:new AC.ReCaptchaV3Provider(window.RECAPTCHA_KEY),isTokenAutoRefreshEnabled:true});const ai=AI.getAI(app,{backend:new AI.GoogleAIBackend()});AIM=AI.getGenerativeModel(ai,{model:window.AI_MODEL||'gemini-3.5-flash-lite'})}const r=await AIM.generateContent(prompt);return r.response.text()};
+ let AIM=null,AIL=null,AII=0;const AIMODELS=window.AI_MODEL?[window.AI_MODEL]:['gemini-2.5-flash-lite','gemini-2.5-flash','gemini-3.5-flash-lite','gemini-2.0-flash'];
+ if(window.RECAPTCHA_KEY)window.__vvAI=async prompt=>{if(!AIL){const b=`https://www.gstatic.com/firebasejs/${V}/`;const[A,AI,AC]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-ai.js'),import(b+'firebase-app-check.js')]);const app=A.initializeApp(window.FIREBASE_CONFIG,'vvai');AC.initializeAppCheck(app,{provider:new AC.ReCaptchaV3Provider(window.RECAPTCHA_KEY),isTokenAutoRefreshEnabled:true});AIL={AI,ai:AI.getAI(app,{backend:new AI.GoogleAIBackend()})}}
+  for(;;){if(!AIM)AIM=AIL.AI.getGenerativeModel(AIL.ai,{model:AIMODELS[AII]});try{const r=await AIM.generateContent(prompt);return r.response.text()}catch(e){const m=String(e&&(e.message||e.code)||e);if(/not.?found|404|not supported|unsupported model|is not found/i.test(m)&&AII<AIMODELS.length-1){AII++;AIM=null;continue}throw e}}};
  window.__vvSignOut=()=>{try{firebase.auth().signOut().finally(()=>location.reload())}catch(e){location.reload()}};
  document.addEventListener('DOMContentLoaded',async()=>{
   if(!cfgOk()){err('');$a('auErr').textContent='This copy is not connected to Firebase yet. Paste your Firebase settings into config.js.';busy(true);return}
   busy(true);$a('auErr').textContent='Connecting…';
   try{for(const l of libs)await load(l)}catch(e){err('Could not load the sign-in system. Check your internet connection and reload.');return}
   try{firebase.initializeApp(window.FIREBASE_CONFIG)}catch(e){err('The Firebase settings in config.js look wrong.');return}
+  if(window.RECAPTCHA_KEY&&firebase.appCheck){try{const ac=firebase.appCheck();ac.activate(firebase.appCheck.ReCaptchaV3Provider?new firebase.appCheck.ReCaptchaV3Provider(window.RECAPTCHA_KEY):window.RECAPTCHA_KEY,true)}catch(e){console.error(e)}}
   let first=true;firebase.auth().onAuthStateChanged(u=>{if(u){if(first||!$a('auth').hidden){first=false;signedIn(u)}}else{first=false;err('');busy(false);$a('auUser').focus()}});
   const run=async up=>{const raw=$a('auUser').value.trim(),u=norm(raw),pw=$a('auPw').value;
    if(!okName(u))return err('Usernames are 3–16 letters, numbers or _ (no spaces).');if(pw.length<6)return err('The password needs at least 6 characters.');
@@ -1457,7 +1460,7 @@ Answer with JSON only: {"replies":[{"name":"<pilot name>","company":"hc|tc|vp","
  AIC.busy=true;if(!evt)aiTyping(true);try{const raw=await Promise.race([fn(prompt),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),20000))]);const m=String(raw).match(/\{[\s\S]*\}/);const o=m?JSON.parse(m[0]):null;const L=(o&&Array.isArray(o.replies)?o.replies:[]).slice(0,2);if(!L.length&&!evt)throw new Error('empty');
   AIC.fails=0;aiTyping(false);L.forEach((r,i)=>{const nm=String(r.name||pick(BOTN)+ri(1,99)).replace(/[^\w .\-]/g,'').slice(0,18),f=FAC[r.company]?r.company:(ros.find(x=>x.n===nm)||{}).f||S.fac,tx=String(r.text||'').replace(/\s+/g,' ').trim().slice(0,200),act=['join','leave','help','attack'].includes(r.action)?r.action:'none';if(!tx)return;
    setTimeout(()=>{chat(`[${FAC[f].short}] ${nm}`,FAC[f].col,tx);chatHist(nm,tx);if(NET.room)NET.emit('chat',{nm,f,tx,ai:1});aiAct(nm,act);if(r.remember)aiRemember(nm,r.remember)},500+i*1500+Math.min(2200,tx.length*30))})}
- catch(e){aiTyping(false);AIC.fails++;if(e&&e.code==='not_granted'){AIC.fn=null}else if(e&&e.code==='rate_limited')AIC.next=Date.now()+60000;else if(AIC.fails>=3)AIC.next=Date.now()+30000;if(!evt)fallbackReply()}
+ catch(e){aiTyping(false);AIC.fails++;if(!AIC.errShown&&!evt){AIC.errShown=1;const why=String(e&&(e.code||e.message)||e).replace(/\s+/g,' ').slice(0,140);log(`Smart chat isn't working yet: ${why}`,'#ffd166');chat('System','#ffd166',`Smart chat isn't working yet (${why}). Simple replies for now.`)}if(e&&e.code==='not_granted'){AIC.fn=null}else if(e&&e.code==='rate_limited')AIC.next=Date.now()+60000;else if(AIC.fails>=3)AIC.next=Date.now()+30000;if(!evt)fallbackReply()}
  finally{AIC.busy=false;if(AIC.queued){AIC.queued=false;setTimeout(()=>aiReply(),1500)}}}
 function aiNotice(t,chance){aiEvent(t);if(!AIC.fn||Math.random()>(chance||.5)||Date.now()-(AIC.evT||0)<120000)return;AIC.evT=Date.now();setTimeout(()=>aiReply(t),rnd(1500,4000))}
 function fallbackReply(){if(Math.random()<.5)later(rnd(1.5,4),()=>{const f=pick(FK),nm=`${pick(BOTN)}${ri(1,99)}`,tx=pick(['o7','lol','gl','true','same','see you in 4-4','nice','who asked','hi '+S.name,'^','gg']);chat(`[${FAC[f].short}] ${nm}`,FAC[f].col,tx);chatHist(nm,tx)})}
@@ -1494,7 +1497,7 @@ $('#smOk').onclick=()=>{const x=$('#smX');if(smMode==='copy'){x.select();const d
 const CL={adopt:false,st:'wait',db:null,ref:null,last:'',up:0,busy:false,pend:null,conflict:false,cloudT:0};
 function cloudUI(){const a=$('#cloudSt'),b=$('#oCloud');let t='',c='';
  if(CL.st==='wait'){t='Cloud save: connecting…'}else if(CL.st==='on'){if(CL.conflict){t='Cloud save paused: a newer save is in your account. Log out, then tap Continue to load it.';c='warn'}else{t='Cloud save: on — your progress follows your account to any device.';c='on'}}
- else if(CL.st==='err'){t='Cloud save: can\'t reach it right now. Saving on this device; it will retry.';c='warn'}else{t='Cloud save: off. Saving on this device only.';c='warn'}
+ else if(CL.st==='err'){t='Cloud save: can\'t reach it right now. Saving on this device; it will retry.'+(CL.why?` (${CL.why})`:'');c='warn'}else{t='Cloud save: off. Saving on this device only.';c='warn'}
  for(const el of[a,b]){if(!el)continue;el.textContent=t;el.className='cloudSt '+c}chk()}
 function cloudPush(j,force){if(CL.st!=='on'||CL.conflict||!CL.ref||j===CL.last)return;if(!force&&Date.now()-CL.up<15000){CL.pend=j;return}if(CL.busy){CL.pend=j;return}
  CL.busy=true;CL.pend=null;const t=S.saved||Date.now();CL.ref.set({s:j,t,v:1}).then(()=>{CL.last=j;CL.up=Date.now();CL.cloudT=t}).catch(()=>{}).finally(()=>{CL.busy=false;if(CL.pend&&force){const q=CL.pend;CL.pend=null;cloudPush(q,true)}})}
@@ -1504,7 +1507,7 @@ async function cloudInit(){try{const w=(p,ms)=>Promise.race([p,new Promise(r=>se
   if(!db||!us||db==='__to'||us==='__to'){CL.st='off';cloudUI();return}
   const id=await w(us.id(),10000);if(!id||id==='__to'){CL.st='off';cloudUI();return}
   CL.db=db;CL.uid=id;CL.ref=db.collection('data/users/'+id).doc('save');await cloudFetch()}catch(e){CL.st='err';cloudUI();setTimeout(cloudInit,30000)}}
-async function cloudFetch(){let snap;try{snap=await Promise.race([CL.ref.get(),new Promise((_,j)=>setTimeout(()=>j('to'),10000))])}catch(e){CL.st='err';cloudUI();setTimeout(cloudFetch,30000);return}
+async function cloudFetch(){let snap;try{snap=await Promise.race([CL.ref.get(),new Promise((_,j)=>setTimeout(()=>j('timed out'),15000))])}catch(e){CL.why=String(e&&(e.code||e.message)||e).slice(0,60);CL.st='err';cloudUI();setTimeout(cloudFetch,30000);return}CL.why='';
  if(snap.metadata&&snap.metadata.fromCache&&!snap.exists){CL.st='err';cloudUI();setTimeout(cloudFetch,30000);return}
  CL.st='on';const local=loadSave(),lt=started?(CL.baseT||0):((local&&local.saved)||0);
  if(snap.exists){const d=snap.data();let cs=null;try{cs=migrate(JSON.parse(d.s))}catch(e){}CL.cloudT=d.t||0;
