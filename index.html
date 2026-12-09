@@ -38,21 +38,35 @@ window.VV_HOSTED=true;
  function busy(b){$a('auIn').disabled=b;$a('auUp').disabled=b}
  const MSG={'auth/invalid-credential':'Wrong username or password.','auth/wrong-password':'Wrong username or password.','auth/user-not-found':'Wrong username or password.','auth/invalid-login-credentials':'Wrong username or password.','auth/email-already-in-use':'That username is already taken.','auth/weak-password':'The password needs at least 6 characters.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection. Check it and try again.','auth/operation-not-allowed':'Username and password sign-in is not switched on in Firebase yet (Authentication → Sign-in method → Email/Password).'};
  function makeRoom(db,name){
+  /* Co-op over Realtime Database, kept lean: a tiny "who is online and where" record for everyone,
+     full ship data and alien updates only between players on the same map, and nothing sent to an empty map. */
   const peer=name+'-'+Math.random().toString(36).slice(2,8);let off=0;db.ref('.info/serverTimeOffset').on('value',x=>{off=x.val()||0});const sNow=()=>Date.now()+off;
-  const TS=firebase.database.ServerValue.TIMESTAMP,presRef=db.ref('room/pres/'+peer),msgRef=db.ref('room/msg');presRef.onDisconnect().remove();
-  let pres={},others=new Map(),lastP=0,pTimer=null;const peerH=[],handlers={};
-  const snapshot=()=>{const t=sNow(),l=[{peer,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:pres,updatedAt:Date.now()}];for(const[k,o]of others)if(t-o.t<15000)l.push({peer:k,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:o.p,updatedAt:o.t});return l};
+  const TS=firebase.database.ServerValue.TIMESTAMP,key=m=>String(m==null?'none':m).replace(/[.#$\[\]\/]/g,'_'),LITE=['on','nm','f','m','mt','lv','rk','cl','k'];
+  const liteRef=db.ref('room/lite/'+peer);liteRef.onDisconnect().remove();
+  let pres={},lite=new Map(),pos=new Map(),curMap=null,posQ=null,posCb=null,msgQ=null,lastLJ='',lastLT=0,lastP=0,pTimer=null;const peerH=[],handlers={};
+  const fresh=o=>sNow()-(o.t||0)<15000;
+  const othersOn=m=>{for(const[k,o]of lite)if(k!==peer&&fresh(o)&&o.p.on&&o.p.m===m)return true;return false};
+  const snapshot=()=>{const l=[{peer,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:pres,updatedAt:Date.now()}];
+   for(const[k,o]of lite){if(k===peer||!fresh(o))continue;let pr=o.p;if(curMap!=null&&pr.m===curMap)pr=pos.has(k)?Object.assign({},pr,pos.get(k)):Object.assign({},pr,{m:'~'});l.push({peer:k,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:pr,updatedAt:o.t})}return l};
   const fire=()=>{const ps=snapshot();peerH.forEach(h=>{try{h({peers:ps,joined:[],left:[],updated:[]})}catch(e){console.error(e)}})};
-  db.ref('room/pres').on('value',x=>{others=new Map();const v=x.val()||{};for(const k in v){if(k===peer||!v[k])continue;let p={};try{p=JSON.parse(v[k].p||'{}')}catch(e){}others.set(k,{p,t:v[k].t||0})}fire()});
+  const onMsg=x=>{const m=x.val();if(!m||m.f===peer)return;let d;try{d=JSON.parse(m.d)}catch(e){return}(handlers[m.k]||[]).forEach(h=>h({peer:m.f,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,topic:m.k,data:d}))};
+  db.ref('room/lite').on('value',x=>{lite=new Map();const v=x.val()||{};for(const k in v){if(k===peer||!v[k])continue;try{lite.set(k,{p:JSON.parse(v[k].p||'{}'),t:v[k].t||0})}catch(e){}}fire()});
+  db.ref('room/msg/_all').orderByChild('t').startAt(sNow()-1000).on('child_added',onMsg);
+  function setMap(m){if(m===curMap)return;const old=curMap;curMap=m;if(posQ)posQ.off('value',posCb);if(msgQ)msgQ.off('child_added',onMsg);posQ=null;msgQ=null;pos=new Map();
+   if(old!=null){const r=db.ref('room/pos/'+key(old)+'/'+peer);try{r.onDisconnect().cancel()}catch(e){}r.remove().catch(()=>{})}
+   if(m==null){fire();return}
+   db.ref('room/pos/'+key(m)+'/'+peer).onDisconnect().remove();
+   posQ=db.ref('room/pos/'+key(m));posCb=x=>{pos=new Map();const v=x.val()||{};for(const k in v){if(k===peer||!v[k])continue;try{pos.set(k,JSON.parse(v[k].p))}catch(e){}}fire()};posQ.on('value',posCb);
+   msgQ=db.ref('room/msg/'+key(m)).orderByChild('t').startAt(sNow()-1000);msgQ.on('child_added',onMsg);fire()}
+  const writeP=()=>{pTimer=null;if(curMap==null||!othersOn(curMap))return;lastP=Date.now();const o={};for(const k in pres)if(!LITE.includes(k))o[k]=pres[k];db.ref('room/pos/'+key(curMap)+'/'+peer).set({p:JSON.stringify(o)}).catch(()=>{})};
   setInterval(fire,2000);
-  const writeP=()=>{lastP=Date.now();pTimer=null;return presRef.set({p:JSON.stringify(pres),t:TS}).catch(()=>{})};
-  setInterval(()=>{if(Date.now()-lastP>4000)writeP()},5000);
-  const t0=sNow()-1000;
-  msgRef.orderByChild('t').startAt(t0).on('child_added',x=>{const m=x.val();if(!m||m.f===peer)return;let d;try{d=JSON.parse(m.d)}catch(e){return}(handlers[m.k]||[]).forEach(h=>h({peer:m.f,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,topic:m.k,data:d}))});
-  setInterval(()=>{msgRef.orderByChild('t').endAt(sNow()-60000).limitToFirst(200).once('value',x=>{x.forEach(c=>{c.ref.remove().catch(()=>{})})}).catch(()=>{})},60000);
-  return{emit:async(k,data)=>{const r=msgRef.push();await r.set({k,f:peer,d:JSON.stringify(data===undefined?null:data),t:TS});setTimeout(()=>r.remove().catch(()=>{}),12000)},
+  setInterval(()=>{const now=sNow();for(const ch of['_all',curMap==null?null:key(curMap)]){if(!ch)continue;db.ref('room/msg/'+ch).orderByChild('t').endAt(now-60000).limitToFirst(200).once('value',x=>{x.forEach(c=>{c.ref.remove().catch(()=>{})})}).catch(()=>{})}},60000);
+  return{emit:async(k,data)=>{const m=data&&data.m;let ch='_all';if(k!=='chat'&&m!=null){if(!othersOn(m))return;ch=key(m)}const r=db.ref('room/msg/'+ch).push();await r.set({k,f:peer,d:JSON.stringify(data===undefined?null:data),t:TS});setTimeout(()=>r.remove().catch(()=>{}),12000)},
    on:(k,h)=>{(handlers[k]=handlers[k]||[]).push(h);return()=>{}},
-   presence:async p=>{pres=Object.assign({},pres,p);if(Date.now()-lastP>=200)writeP();else if(!pTimer)pTimer=setTimeout(writeP,200-(Date.now()-lastP))},
+   presence:async p=>{pres=Object.assign({},pres,p);setMap(pres.on&&pres.m?pres.m:null);
+    const l={};LITE.forEach(k=>{if(pres[k]!==undefined)l[k]=pres[k]});const lj=JSON.stringify(l);
+    if(lj!==lastLJ||Date.now()-lastLT>5000){lastLJ=lj;lastLT=Date.now();liteRef.set({p:lj,t:TS}).catch(()=>{})}
+    if(curMap!=null&&othersOn(curMap)){if(Date.now()-lastP>=200)writeP();else if(!pTimer)pTimer=setTimeout(writeP,200-(Date.now()-lastP))}},
    onPeers:h=>{peerH.push(h);setTimeout(fire,10);return()=>{}},peers:snapshot,connected:()=>true,onConnection:()=>()=>{}}}
  function signedIn(u){const name=(u.email||'').split('@')[0];const disp=(u.displayName||window.__vvDisp||name);
   const fs=firebase.firestore();const user={id:async()=>name,me:async()=>({id:name,name:disp}),isOwner:async()=>false,canEdit:async()=>false,can:async()=>null};
