@@ -1,0 +1,17 @@
+{
+  "name": "Void Vanguard",
+  "short_name": "Void Vanguard",
+  "description": "A space shooter: fly, fight aliens, team up with friends.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#02040a",
+  "theme_color": "#0b1220",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
