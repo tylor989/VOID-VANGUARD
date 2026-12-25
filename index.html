@@ -81,10 +81,10 @@ window.VV_HOSTED=true;
  window.__vvReport=async o=>{const u=firebase.auth().currentUser;if(!u)throw new Error('signed out');const me=(u.email||'').split('@')[0];await firebase.firestore().collection('reports').add({by:me,who:String(o.who||''),name:String(o.name||''),why:String(o.why||''),lines:(o.lines||[]).map(x=>String(x).slice(0,200)).slice(0,10),t:Date.now()})};
  window.__vvDelete=async(pw,stop)=>{const u=firebase.auth().currentUser;if(!u)throw new Error('signed out');const name=(u.email||'').split('@')[0];
   await firebase.auth().signInWithEmailAndPassword(u.email,pw);if(stop)stop();const fs=firebase.firestore();
-  await fs.collection('data/users/'+name).doc('save').delete();await fs.collection('board').doc(name).delete().catch(()=>{});
-  await firebase.auth().currentUser.delete();try{localStorage.removeItem('vv-save-'+name);localStorage.removeItem('vv-last')}catch(e){}
+  await fs.collection('data/users/'+name).doc('save').delete();for(const x of['save2','save3'])await fs.collection('data/users/'+name).doc(x).delete().catch(e=>{if(!/permission/.test(String(e&&e.code)))throw e});await fs.collection('board').doc(name).delete().catch(()=>{});
+  await firebase.auth().currentUser.delete();try{for(const x of['','-p2','-p3'])localStorage.removeItem('vv-save-'+name+x);localStorage.removeItem('vv-slot-'+name);localStorage.removeItem('vv-last')}catch(e){}
   $a('auth').hidden=false;busy(false);err('');alertDone()};
- const alertDone=()=>{document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#02040a;color:#e6edf9;font:18px system-ui;text-align:center;padding:24px"><div><h1 style="font-size:26px">Your account is deleted</h1><p>Your pilot and all saved data are gone. Thanks for playing Emberlance.</p><p><a href="./" style="color:#ffd166">Back to the start</a></p></div></div>'};
+ const alertDone=()=>{document.body.innerHTML='<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#02040a;color:#e6edf9;font:18px system-ui;text-align:center;padding:24px"><div><h1 style="font-size:26px">Your account is deleted</h1><p>Your pilots and all saved data are gone. Thanks for playing Emberlance.</p><p><a href="./" style="color:#ffd166">Back to the start</a></p></div></div>'};
  /* offline: play solo on this device with the last pilot that signed in here; it syncs next time you sign in online */
  let offDone=false;function showOff(){$a('auOffR').hidden=false}
  function playOffline(){if(offDone)return;let l=null;try{l=JSON.parse(localStorage.getItem('vv-last')||'null')}catch(e){}if(!l||!l.name){err('Sign in once while online. After that, this device can play offline.');return}
@@ -334,6 +334,11 @@ label.f{display:block;font-size:12px;color:var(--dim);margin-bottom:5px}
 .fac b{color:var(--c);font-size:16px}.fac span{font-size:12.5px;color:var(--dim)}
 .fac[aria-pressed=true]{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 28px color-mix(in srgb,var(--c) 30%,transparent)}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pslots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.pslot{font:inherit;text-align:left;min-height:58px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#050912;color:var(--ink);cursor:pointer;overflow:hidden}
+.pslot b,.pslot span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pslot span{color:var(--dim);font-size:12px}
+.pslot[aria-pressed=true]{border-color:var(--cr);box-shadow:0 0 0 1px var(--cr)}.pslot:focus-visible{outline:2px solid var(--cr);outline-offset:2px}
+#start.has label.f,#start.has #nameIn,#start.has #facs,#start.has #go{display:none}
 #contInfo{color:var(--dim);font-size:12.5px}
 @media (max-width:600px){.facs{grid-template-columns:1fr}.fac{flex-direction:row;align-items:center}.fac canvas{width:110px;height:70px;flex:none}}
 #shop .card{display:grid;grid-template-columns:170px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:min(720px,94vh)}
@@ -376,7 +381,7 @@ body.mob .gr{padding:5px 7px;gap:7px}body.mob .gb .btn{padding:3px 8px}
 #gal .card{max-width:820px}#galS{width:100%;height:auto;display:block}#galI{min-height:40px;color:var(--dim);font-size:13px}
 #gal text{font:600 15px 'Chakra Petch',sans-serif;fill:#fff;pointer-events:none}
 </style>
-<div id="auth"><div class="card"><h1>EMBERLANCE</h1><p class="sub">Sign in to play. Your pilot follows your account to any device.</p>
+<div id="auth"><div class="card"><h1>EMBERLANCE</h1><p class="sub">Sign in to play. Your pilots follow your account to any device.</p>
 <label for="auUser">Username</label><input id="auUser" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="e.g. Tylor">
 <label for="auPw">Password</label><input id="auPw" type="password" autocomplete="current-password" placeholder="At least 6 characters">
 <div class="row"><button class="pri" id="auIn">Sign in</button><button id="auUp">Create account</button></div><label style="display:flex;gap:9px;align-items:flex-start;margin-top:12px;font-size:12.5px;line-height:1.4;color:#aab6cb"><input type="checkbox" id="auTos" style="width:22px;height:22px;flex:none;margin:0"><span>New account: I am at least 13, or my parent or guardian has agreed for me, and I accept the <a href="terms.html" target="_blank" rel="noopener" style="color:#8fd0ff">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener" style="color:#8fd0ff">Privacy Policy</a>.</span></label><p class="err" id="auErr" role="alert"></p><div class="row" id="auOffR" hidden><button id="auOff">Play offline</button></div>
@@ -384,9 +389,10 @@ body.mob .gr{padding:5px 7px;gap:7px}body.mob .gb .btn{padding:3px 8px}
 <div id="start" class="modal"><div class="card">
  <h1 class="logo">EMBERLANCE</h1>
  <p class="sub">Choose your company, take a starter ship and push out from your home base. Hunt aliens, haul ore, fit out your hangar and fight rival pilots across more than 30 sectors for control of the Crucible.</p>
+ <div class="pslots" id="pslots" role="group" aria-label="Your pilots"></div>
  <label class="f" for="nameIn">Pilot name</label><input id="nameIn" maxlength="16" autocomplete="off" placeholder="Enter callsign">
  <div class="facs" id="facs"></div>
- <div class="acts"><button class="btn pri" id="go" disabled>Launch</button><button class="btn" id="cont" hidden>Continue</button><span id="contInfo"></span></div><p id="cloudSt" class="cloudSt"></p><button class="btn sm" id="ldCode" style="margin-top:8px">Load a save code</button>
+ <div class="acts"><button class="btn pri" id="go" disabled>Launch</button><button class="btn pri" id="cont" hidden>Continue</button><button class="btn sm" id="newP" hidden>Replace this pilot</button><span id="contInfo"></span></div><p id="cloudSt" class="cloudSt"></p><button class="btn sm" id="ldCode" style="margin-top:8px">Load a save code</button>
 </div></div>
 <div id="shop" class="modal" hidden><div class="card" role="dialog" aria-label="Shop and hangar">
  <div class="shead"><h2 id="shT">Shop</h2><div class="wal"><span>Credits <b id="shCr"></b></span><span>Nebulite <i id="shNb"></i></span></div><button class="btn sm" id="shX">Close</button></div>
@@ -410,7 +416,7 @@ body.mob .gr{padding:5px 7px;gap:7px}body.mob .gb .btn{padding:3px 8px}
 <div id="savem" class="modal" hidden><div class="card" style="max-width:460px"><h2 style="margin-top:0" id="smT">Save code</h2><p id="smD" style="color:var(--dim)"></p><textarea id="smX" rows="6" style="width:100%;box-sizing:border-box;font:12px monospace;background:#0b0f19;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px;-webkit-user-select:text;user-select:text"></textarea><p id="smE" style="color:#ff6b6b;min-height:1em;margin:6px 0"></p><div class="acts"><button class="btn pri" id="smOk">Copy</button><button class="btn" id="smC">Close</button></div></div></div>
 <div id="fsm" class="modal" hidden><div class="card" style="max-width:420px"><h2 style="margin-top:0">Full screen</h2><p id="fsmT"></p><ul style="margin:0 0 12px;padding-left:18px;line-height:1.5"><li><b>iPhone (Safari):</b> turn the phone sideways, tap <b>aA</b> in the address bar, then <b>Hide Toolbar</b>. For the cleanest view, use Share → <b>Add to Home Screen</b> and open the game from that icon.</li><li><b>Android:</b> Chrome ⋮ menu → <b>Add to Home screen</b> also opens it without the address bar.</li></ul><button class="btn pri" id="fsmX">OK</button></div></div>
 <div id="plM" class="modal" style="z-index:30" hidden><div class="card" style="max-width:360px;padding:18px"><h2 style="margin-top:0" id="plT"></h2><p style="color:var(--dim);font-size:13px">Blocking hides their chat, group invites and gifts. Reporting sends their name and last messages to the people who run the game.</p><label id="plS" class="gfl">Reason <select id="plW"><option>Bullying or threats</option><option>Swearing or hate</option><option>Sexual content</option><option>Asking for personal information</option><option>Bad name</option><option>Cheating or spam</option><option>Something else</option></select></label><p id="plE" style="min-height:1em;font-size:12.5px;color:#ffd166" role="status"></p><div class="acts"><button class="btn pri" id="plR">Report</button><button class="btn" id="plB">Block</button><button class="btn" id="plX">Close</button></div></div></div>
-<div id="delM" class="modal" style="z-index:30" hidden><div class="card" style="max-width:420px;padding:18px"><h2 style="margin-top:0;color:#ff8a8a">Delete your account</h2><p>This erases your account, your pilot and everything they own, and your place on the leaderboard. It can't be undone.</p><label class="f" for="delP">Type your password to confirm</label><input id="delP" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;font:16px 'Chakra Petch',sans-serif;padding:10px;border-radius:7px;border:1px solid var(--line);background:#050912;color:var(--ink);user-select:text;-webkit-user-select:text"><p id="delE" role="status" style="color:#ff8a8a;min-height:1.2em;font-size:13px"></p><div class="acts"><button class="btn" id="delY" style="border-color:#ff5a5a;color:#ff8a8a">Delete forever</button><button class="btn pri" id="delN">Keep my account</button></div></div></div>
+<div id="delM" class="modal" style="z-index:30" hidden><div class="card" style="max-width:420px;padding:18px"><h2 style="margin-top:0;color:#ff8a8a">Delete your account</h2><p>This erases your account, all your pilots and everything they own, and your place on the leaderboard. It can't be undone.</p><label class="f" for="delP">Type your password to confirm</label><input id="delP" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;font:16px 'Chakra Petch',sans-serif;padding:10px;border-radius:7px;border:1px solid var(--line);background:#050912;color:var(--ink);user-select:text;-webkit-user-select:text"><p id="delE" role="status" style="color:#ff8a8a;min-height:1.2em;font-size:13px"></p><div class="acts"><button class="btn" id="delY" style="border-color:#ff5a5a;color:#ff8a8a">Delete forever</button><button class="btn pri" id="delN">Keep my account</button></div></div></div>
 <div id="tosM" class="modal" style="z-index:30" hidden><div class="card" style="max-width:460px;padding:18px"><h2 style="margin-top:0">Before you fly</h2><p>Other players can see your pilot name, what you type in chat and where you are in the game. Be kind: no bullying, hate, threats, sexual content or sharing personal information. Breaking the rules can get your account removed.</p><label style="display:flex;gap:9px;align-items:flex-start;font-size:14px;margin:10px 0"><input type="checkbox" id="tosC" style="width:22px;height:22px;flex:none"><span>I am at least 13, or my parent or guardian has agreed for me, and I accept the <a href="terms.html" target="_blank" rel="noopener" style="color:#8fd0ff">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener" style="color:#8fd0ff">Privacy Policy</a>.</span></label><div class="acts"><button class="btn pri" id="tosY" disabled>Agree and play</button><button class="btn" id="tosN">Not now</button></div></div></div>
 <div id="help" class="modal" hidden><div class="card"><h2 style="margin-top:0">Controls</h2><table><tbody>
  <tr><td>Click / hold in space</td><td>Fly there</td></tr><tr><td>Click an alien or pilot</td><td>Select it. Click it again to open fire</td></tr>
@@ -425,7 +431,8 @@ body.mob .gr{padding:5px 7px;gap:7px}body.mob .gb .btn{padding:3px 8px}
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const cv=$('#cv'),cx=cv.getContext('2d'),mm=$('#mm'),mx=mm.getContext('2d');
-const MS=1.5,WW=Math.round(4160*MS),WH=Math.round(2560*MS),ALX=2,BONUSN=32,SAVE_='void-vanguard-save-v1';let VVSLOT=null;const VVSAVE=()=>VVSLOT||'vv-hosted-nobody',UIK='void-vanguard-ui-v2',SUPPORT='Emberlancegame@gmail.com';
+const MS=1.5,WW=Math.round(4160*MS),WH=Math.round(2560*MS),ALX=2,BONUSN=32,SAVE_='void-vanguard-save-v1';let VVSLOT=null;/* three pilots per account: slot 0 keeps the original save key, slots 1 and 2 add a suffix */
+let SLOT=0;const NSLOT=3,slotKey=i=>(VVSLOT||'vv-hosted-nobody')+(i?'-p'+(i+1):''),VVSAVE=()=>slotKey(SLOT),UIK='void-vanguard-ui-v2',SUPPORT='Emberlancegame@gmail.com';
 const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),fmt=n=>Math.floor(n).toLocaleString('en-US');
 const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`};
@@ -678,7 +685,9 @@ function migrate(o){if(!o||!FAC[o.fac])return null;if(o.v===2){o.cargo={p:0,f:0,
  Object.assign(s,{cr:o.cr||0,neb:o.neb||0,xp:o.xp||0,honor:o.honor||0,kills:o.kills||0});['x2','x3','x4'].forEach(k=>s.ammo[k]=(o.ammo&&o.ammo[k])||0);s.rk.rk1=o.rockets||0;
  autoFit(0,s);autoFit(1,s);return s}
 function save(force){if(!S||!P||!started)return;try{boardPush(force)}catch(e){}S.hp=P.hp;S.sh=P.sh;S.map=mapId;S.saved=Date.now();const j=JSON.stringify(S);try{localStorage.setItem(VVSAVE(),j)}catch(e){}cloudPush(j,force)}
-function loadSave(){try{return migrate(JSON.parse(localStorage.getItem(VVSAVE())))}catch(e){return null}}
+function loadSlot(i){try{return migrate(JSON.parse(localStorage.getItem(slotKey(i))))}catch(e){return null}}
+function loadSave(){return loadSlot(SLOT)}
+const otherPilots=()=>[0,1,2].filter(i=>i!==SLOT).map(loadSlot).filter(Boolean);
 
 /* ===== configs & stats ===== */
 function sanitize(s=S){const d=SHIPS[s.ship],byId=Object.fromEntries(s.items.map(i=>[i.id,i]));
@@ -802,16 +811,16 @@ function chatP(peer,nm,col,label,tx){chat(label,col,tx);const L=$('#chatL').last
 let plrCur=null;
 function plrOpen(peer,nm){if(!peer||!S)return;plrCur={peer,nm};const bl=isBlocked(peer,nm);$('#plT').textContent=nm;$('#plB').textContent=bl?'Unblock':'Block';$('#plE').textContent='';$('#plR').hidden=!window.__vvReport;$('#plS').hidden=!window.__vvReport;$('#plM').hidden=false}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-plr]');if(b)plrOpen(b.dataset.plr,b.dataset.pnm)});
-function setBlock(peer,nm,on){S.blk=S.blk||{};const k=blkKey(peer,nm);if(on)S.blk[k]=nm;else delete S.blk[k];log(on?`${nm} is blocked. You won't see their chat, invites or gifts.`:`${nm} is unblocked.`,'#ffd166');blkList();save(true)}
+function setBlock(peer,nm,on){S.blk=S.blk||{};const k=blkKey(peer,nm);if(on)S.blk[k]=nm;else delete S.blk[k];(S.blkT=S.blkT||{})[k]=Date.now();log(on?`${nm} is blocked. You won't see their chat, invites or gifts.`:`${nm} is unblocked.`,'#ffd166');blkList();save(true)}
 function blkList(){const el=$('#oBlk');if(!el||!S)return;const L=Object.entries(S.blk||{});el.innerHTML=L.length?L.map(([k,n])=>`<div class="prow"><span>${esc(n)}</span><button data-unblk="${esc(k)}">Unblock</button></div>`).join(''):'<span style="color:var(--dim);font-size:11.5px">Nobody blocked.</span>'}
-$('#oBlk').addEventListener('click',e=>{const b=e.target.closest('[data-unblk]');if(!b)return;delete S.blk[b.dataset.unblk];blkList();save(true)});
+$('#oBlk').addEventListener('click',e=>{const b=e.target.closest('[data-unblk]');if(!b)return;delete S.blk[b.dataset.unblk];(S.blkT=S.blkT||{})[b.dataset.unblk]=Date.now();blkList();save(true)});
 $('#plB').onclick=()=>{const c=plrCur;if(!c)return;setBlock(c.peer,c.nm,!isBlocked(c.peer,c.nm));$('#plM').hidden=true};$('#plX').onclick=()=>{$('#plM').hidden=true};
 $('#plR').onclick=async()=>{const c=plrCur;if(!c||!window.__vvReport)return;const lines=CHATREC.filter(x=>x.peer===c.peer).slice(-10).map(x=>new Date(x.t).toISOString()+' '+x.tx);$('#plR').disabled=true;$('#plE').textContent='Sending…';
  try{await window.__vvReport({who:String(c.peer).replace(/-[a-z0-9]+$/,'').slice(0,40),name:String(c.nm).slice(0,30),why:$('#plW').value,lines});setBlock(c.peer,c.nm,true);$('#plE').textContent='Report sent, and they are now blocked. Thank you.'}catch(e){$('#plE').textContent='The report could not be sent. Try again, or email '+SUPPORT+'.'}$('#plR').disabled=false};
 if(!window.VV_HOSTED)$$('.hostOnly').forEach(e=>{e.style.display='none'});
 $('#oChat').checked=UI.pchat!==0;$('#oChat').onchange=e=>{UI.pchat=e.target.checked?1:0;saveUI()};
 $('#oDel').onclick=()=>{$('#delP').value='';$('#delE').textContent='';$('#delM').hidden=false};$('#delN').onclick=()=>{$('#delM').hidden=true};
-$('#delY').onclick=async()=>{if(!window.__vvDelete)return;$('#delY').disabled=true;$('#delE').textContent='Deleting…';try{await window.__vvDelete($('#delP').value,()=>{started=false;CL.st='off';CL.ref=null;CL.pend=null;if(NET.room)netAway(1);NET.me=null})}catch(e){$('#delE').textContent=/password|credential/i.test(String(e&&e.code||e))?'That password is not right.':'It could not be deleted right now. Check your connection, or email '+SUPPORT+'.'}const y=$('#delY');if(y)y.disabled=false};
+$('#delY').onclick=async()=>{if(!window.__vvDelete)return;$('#delY').disabled=true;$('#delE').textContent='Deleting…';try{await window.__vvDelete($('#delP').value,()=>{started=false;CS.forEach(c=>{c.st='off';c.ref=null;c.pend=null});if(NET.room)netAway(1);NET.me=null})}catch(e){$('#delE').textContent=/password|credential/i.test(String(e&&e.code||e))?'That password is not right.':'It could not be deleted right now. Check your connection, or email '+SUPPORT+'.'}const y=$('#delY');if(y)y.disabled=false};
 /* slow down spam */
 const SPAM={t:[],last:''};function spamOk(v){const n=Date.now();SPAM.t=SPAM.t.filter(x=>n-x<20000);if(SPAM.t.length>=6||(SPAM.t.length&&n-SPAM.t[SPAM.t.length-1]<1000)){log('Slow down a little before chatting again.','#ffd166');return false}if(v===SPAM.last&&SPAM.t.length){log('You just said that.','#ffd166');return false}SPAM.t.push(n);SPAM.last=v;return true}
 /* terms: the public copy asks once per pilot before play */
@@ -1765,7 +1774,7 @@ const HOFN=300,hofCurve=h=>60000*Math.pow(Math.max(0,h),1.7);let HOFP=null;
 let HOFK='';function hofPilots(){if(!S.hofSeed)S.hofSeed=Math.random().toString(36).slice(2,10);if(HOFP&&HOFK===S.hofSeed)return HOFP;HOFK=S.hofSeed;const r=seedR('void-hof-'+S.hofSeed),sfx=['','_','x','.','X','-'];HOFP=[];for(let i=0;i<HOFN;i++){const u=r();const sp=.15+Math.pow(u,1.8)*2.6;HOFP.push({n:BOTN[Math.floor(r()*BOTN.length)]+sfx[Math.floor(r()*sfx.length)]+Math.floor(r()*999+1),f:FK[i%3],sp,e:1.1+Math.pow(r(),2)*.62-Math.max(0,sp-.8)*.1,st:r()*15000,hr:.35+r()*.9,ph:r()*6.283})}return HOFP}
 const BOARD={rows:[],t:0,busy:false,pushT:0,last:''};
 function boardDoc(){return CL.db&&CL.uid?CL.db.collection('board').doc(CL.uid):null}
-function boardPush(force){const d=boardDoc();if(!d||!S||!started)return;const row={n:S.name,f:S.fac,lv:lvlOf(S.xp),xp:Math.round(S.xp),hon:Math.round(S.honor),pts:Math.round(S.xp/2000+S.honor/20)},j=JSON.stringify(row);if(j===BOARD.last||(!force&&Date.now()-BOARD.pushT<60000))return;BOARD.pushT=Date.now();Promise.resolve(d.set({...row,t:Date.now()})).then(()=>{BOARD.last=j}).catch(()=>{})}
+function boardPush(force){const d=boardDoc();if(!d||!S||!started||(!force&&Date.now()-BOARD.pushT<60000))return;/* one row per account: its best pilot */const row=[S,...otherPilots()].map(o=>({n:o.name,f:o.fac,lv:lvlOf(o.xp||0),xp:Math.round(o.xp||0),hon:Math.round(o.honor||0),pts:Math.round((o.xp||0)/2000+(o.honor||0)/20)})).reduce((a,b)=>b.pts>a.pts?b:a),j=JSON.stringify(row);if(j===BOARD.last)return;BOARD.pushT=Date.now();Promise.resolve(d.set({...row,t:Date.now()})).then(()=>{BOARD.last=j}).catch(()=>{})}
 async function boardFetch(){if(!CL.db||BOARD.busy||Date.now()-BOARD.t<30000)return;BOARD.busy=true;try{const q=await CL.db.collection('board').orderBy('pts','desc').limit(100).get();BOARD.rows=(q.docs||[]).map(d=>({id:d.id,...d.data()})).filter(x=>x&&x.n&&FAC[x.f]&&isFinite(x.pts));BOARD.t=Date.now()}catch(e){}BOARD.busy=false}
 function hofMe(){return{n:S.name,f:S.fac,lv:lvlOf(S.xp),xp:S.xp,hon:S.honor,pts:Math.round(S.xp/2000+S.honor/20),me:1}}
 function playerList(){const L=BOARD.rows.filter(x=>x.id!==CL.uid).map(x=>({n:String(x.n).slice(0,16),f:x.f,lv:+x.lv||1,xp:+x.xp||0,hon:+x.hon||0,pts:Math.round(+x.pts||0)}));L.push(hofMe());return L.sort((a,b)=>b.pts-a.pts)}
@@ -1896,7 +1905,7 @@ const DXP=[0,50,150,350,750,1550];function dLvl(i){const x=(S.dxp||[])[i]||0;let
 function upCost(it){const L=it.lv||1,x=ITEMS[it.k],nb=!x.cr;return{cr:nb?0:Math.round(24000*1.2**(L-1)),neb:nb?Math.round(300*1.25**(L-1)):0,res:L<6?'pd':L<11?'fr':'lm',q:L<6?L*2:L<11?L*2:L,ch:Math.max(.3,1-.05*(L-1))}}
 let cfgCd=0;function switchCfg(ci){if(ci===undefined)ci=1-S.ac;if(ci===S.ac)return;if(now<cfgCd){log(`Configuration switch ready in ${Math.ceil(cfgCd-now)} s.`);return}S.csh=Array.isArray(S.csh)?S.csh:[null,null];S.csh[S.ac]=Math.round(P.sh);S.ac=ci;cfgCd=now+5;calc();const st=S.csh[ci];P.sh=st==null?P.maxSh:Math.max(0,Math.min(P.maxSh,st));log(`Switched to configuration ${ci+1}: shield ${fmt(Math.round(P.sh))} / ${fmt(P.maxSh)}.`,'#8fd0ff');hud()}
 function startLogout(){if(!started||P.dead)return;logoutT=now+(premOn()?5:20);P.dest=null;P.atk=false;$('#lout').hidden=false}
-function doLogout(){netAway(1);logoutT=0;$('#lout').hidden=true;if(CL.conflict){started=false;CL.conflict=false;CL.adopt=true;$('#hud').hidden=true;$('#abar').hidden=true;$('#rad').classList.remove('on');$('#start').hidden=false;setupStart();cloudFetch();return}save(true);started=false;$('#hud').hidden=true;$('#abar').hidden=true;$('#rad').classList.remove('on');setupStart();$('#start').hidden=false}
+function doLogout(){netAway(1);logoutT=0;$('#lout').hidden=true;if(CL.conflict){started=false;CL.conflict=false;CL.adopt=true;$('#hud').hidden=true;$('#abar').hidden=true;$('#rad').classList.remove('on');$('#start').hidden=false;setupStart();cloudFetch(SLOT);return}save(true);started=false;$('#hud').hidden=true;$('#abar').hidden=true;$('#rad').classList.remove('on');setupStart();$('#start').hidden=false}
 const anyModal=()=>['plM','tosM','delM','qbm','giftm','savem','fsm','shop','dead','help','start','gal','ggm','pil','sky','hofm','postm','daily','aucm','evm'].some(id=>!$('#'+id).hidden);
 function toWorld(px,py){return{x:cam.x+(px-cw/2)/Z,y:cam.y+(py-ch/2)/Z}}
 const tps=new Map();cv.addEventListener('pointerdown',ev=>{if(AC&&AC.state!=='running')AC.resume().catch(()=>{});else if(!AC)sfx('none');if(!started||P.dead||P.docked||anyModal())return;tps.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});if(tps.size===2){const[a,b]=[...tps.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:zoomU};drag=false;return}cv.setPointerCapture(ev.pointerId);const w=toWorld(ev.clientX,ev.clientY);
@@ -1979,15 +1988,23 @@ function fallbackReply(){if(Math.random()<.5)later(rnd(1.5,4),()=>{const f=pick(
 /* ===== start ===== */
 function startErr(e){try{if(document.body.classList.contains('started'))return;const el=$('#startErr')||(()=>{const p=document.createElement('p');p.id='startErr';p.style.cssText='color:#ff8a8a;font-size:11.5px;margin:6px 0 0;word-break:break-word';$('#start .card').appendChild(p);return p})();el.textContent='Something went wrong on this device: '+String(e&&(e.message||e)).slice(0,160)+' (send a screenshot of this to whoever runs the game)'}catch(_){}}
 addEventListener('error',ev=>startErr(ev.error||ev.message));addEventListener('unhandledrejection',ev=>{const r=ev.reason;if(r&&/firebase|network|fetch|timed out/i.test(String(r.message||r)))return;startErr(r)});
-let chosen=null,old=null;
+let chosen=null,old=null,slotTouched=false,replacing=false;
 $('#facs').innerHTML=FK.map(f=>`<button class="fac" data-f="${f}" aria-pressed="false" style="--c:${FAC[f].col}"><canvas width="240" height="110"></canvas><div><b>${FAC[f].name}</b><br><span>${FAC[f].blurb}</span></div></button>`).join('');
 /* buttons and the name check are wired up first; the ship pictures are drawn after, and a drawing failure can never block the start screen */
 const chk=()=>{const wait=typeof CL!=='undefined'&&CL.st==='wait'&&Date.now()-CL.t0<8000,go=$('#go');go.disabled=!(chosen&&$('#nameIn').value.trim())||wait;go.textContent=wait&&chosen&&$('#nameIn').value.trim()?'Connecting to your cloud save…':'Launch'};
-['input','change','keyup','blur'].forEach(ev=>$('#nameIn').addEventListener(ev,chk));setTimeout(chk,8200);
-$$('.fac').forEach(b=>{b.onclick=()=>{chosen=b.dataset.f;$$('.fac').forEach(x=>x.setAttribute('aria-pressed',x===b));chk()}});
+['input','change','keyup','blur'].forEach(ev=>$('#nameIn').addEventListener(ev,chk));$('#nameIn').addEventListener('input',()=>{slotTouched=true});setTimeout(chk,8200);
+$$('.fac').forEach(b=>{b.onclick=()=>{slotTouched=true;chosen=b.dataset.f;$$('.fac').forEach(x=>x.setAttribute('aria-pressed',x===b));chk()}});
 $$('.fac').forEach(b=>{try{const c=b.querySelector('canvas'),g=c.getContext('2d');g.translate(c.width/2,c.height/2-4);drawHull(g,'sparrow',42,FAC[b.dataset.f].col,-.5,true,1)}catch(e){startErr(e)}});
-function setupStart(){old=loadSave();$('#cont').hidden=!old;if(old){$('#cont').textContent=`Continue as ${old.name}`;$('#contInfo').textContent=`${FAC[old.fac].short} · Level ${lvlOf(old.xp)} · ${SHIPS[old.ship].name} · Launching a new pilot replaces this save${CL.st==='on'?' (on every device)':''}`}cloudUI()}
-function begin(s){setTimeout(blkList,0);if(window.VV_HOSTED&&!s.tos){if(window.__vvTos)s.tos=1;else{askTerms(()=>{s.tos=1;begin(s)});return}}if(!nameOk(s.name))s.name='Pilot'+ri(100,999);CL.baseT=s.saved||0;document.body.classList.add('started');if(MOB&&innerHeight>innerWidth){try{if(!localStorage.getItem('vv-rot')){$('#rotTip').classList.add('show');localStorage.setItem('vv-rot','1')}}catch(e){}}S=s;sanitize();let hadUI=false;try{hadUI=!!localStorage.getItem(UIK)}catch(e){}if((innerWidth<=760||matchMedia('(pointer:coarse)').matches)&&!hadUI){UI.open={map:1}}
+function pickSlot(i){SLOT=i;slotTouched=true;replacing=false;goArm=0;$('#contInfo').textContent='';try{if(VVSLOT)localStorage.setItem(VVSLOT.replace('vv-save-','vv-slot-'),i)}catch(e){}setupStart();const c=CS[i];if(c.st==='on'&&!c.busy&&!c.pend)cloudFetch(i)}
+$('#pslots').addEventListener('click',e=>{const b=e.target.closest('[data-slot]');if(b)pickSlot(+b.dataset.slot)});
+$('#newP').onclick=()=>{replacing=true;setupStart()};
+function setupStart(){const L=[0,1,2].map(loadSlot);if(!started&&!slotTouched&&!L[SLOT]&&L.some(Boolean))SLOT=L.findIndex(Boolean);
+ $('#pslots').innerHTML=L.map((o,i)=>`<button class="pslot" data-slot="${i}" aria-pressed="${i===SLOT}">${o?`<b style="color:${FAC[o.fac].col}">${esc(o.name)}</b><span>Level ${lvlOf(o.xp)} · ${SHIPS[o.ship].name}</span>`:`<b>Pilot ${i+1}</b><span>${CS[i].st==='wait'?'Checking…':CS[i].st==='err'?'Not loaded yet':'Empty · tap to create'}</span>`}</button>`).join('');
+ old=L[SLOT];if(!old){replacing=false;$('#contInfo').textContent='';if(L.some(o=>o&&o.name===$('#nameIn').value))$('#nameIn').value=''}
+ $('#start').classList.toggle('has',!!old&&!replacing);$('#newP').hidden=!old||replacing;$('#cont').hidden=!old;if(old){$('#cont').textContent=`Continue as ${old.name}`;$('#contInfo').textContent=`${FAC[old.fac].short} · Level ${lvlOf(old.xp)} · ${SHIPS[old.ship].name}${replacing?` · Launching a new pilot replaces ${old.name}${CL.st==='on'?' (on every device)':''}`:''}`}cloudUI()}
+/* terms and blocked players belong to the person, so every pilot on the account shares them; the newest choice wins */
+function shareAccount(s){const T={},O=otherPilots();if(O.some(o=>o.tos))s.tos=1;for(const o of[s,...O]){const t=o.blkT||{},b=o.blk||{};for(const k of new Set([...Object.keys(b),...Object.keys(t)])){const w=t[k]||1;if(!T[k]||w>T[k].w)T[k]={w,n:b[k]}}}s.blk={};s.blkT={};for(const k in T){if(T[k].n!=null)s.blk[k]=T[k].n;s.blkT[k]=T[k].w}}
+function begin(s){shareAccount(s);setTimeout(blkList,0);if(window.VV_HOSTED&&!s.tos){if(window.__vvTos)s.tos=1;else{askTerms(()=>{s.tos=1;begin(s)});return}}if(!nameOk(s.name))s.name='Pilot'+ri(100,999);CL.baseT=s.saved||0;document.body.classList.add('started');if(MOB&&innerHeight>innerWidth){try{if(!localStorage.getItem('vv-rot')){$('#rotTip').classList.add('show');localStorage.setItem('vv-rot','1')}}catch(e){}}S=s;sanitize();let hadUI=false;try{hadUI=!!localStorage.getItem(UIK)}catch(e){}if((innerWidth<=760||matchMedia('(pointer:coarse)').matches)&&!hadUI){UI.open={map:1}}
  P={id:0,kind:'player',k:S.ship,name:S.name,fac:S.fac,x:0,y:0,ang:0,hp:1,maxHp:1,sh:0,maxSh:0,speed:0,dmg:0,lasN:0,abs:0,rng:650,size:26,col:FAC[S.fac].col,tgt:null,atk:false,last:0,lastHit:-99,combat:-99,dest:null,inv:0,dpos:[],petOn:!!S.pet};
  calc();P.hp=S.hp>0?Math.min(S.hp,P.maxHp):P.maxHp;P.sh=S.sh!=null?Math.min(S.sh,P.maxSh):P.maxSh;pet=S.pet?{x:0,y:0,ang:0,box:null}:null;
  $('#start').hidden=true;$('#hud').hidden=false;$('#abar').hidden=false;applyWins();$('#oSnd').checked=!!UI.snd;$('#oSfx').value=UI.sfxv??80;$('#oMus').value=UI.mus??45;$('#oDmg').checked=!!UI.dmg;$('#oNames').checked=!!UI.names;$('#oVib').checked=!!UI.vib;
@@ -2002,35 +2019,36 @@ const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))),dec=t=>JSON.p
 let smMode='copy';
 function openSaveCode(mode){smMode=mode;$('#smE').textContent='';const x=$('#smX');
  if(mode==='copy'){save();$('#smT').textContent='Copy save code';$('#smD').textContent='This code holds your whole pilot. Paste it into another copy of Emberlance with "Load a save code" on its start screen.';x.readOnly=true;x.value=enc(S);$('#smOk').textContent='Copy'}
- else{$('#smT').textContent='Load a save code';$('#smD').textContent='Paste a save code. It replaces the pilot saved on this account.';x.readOnly=false;x.value='';$('#smOk').textContent='Load'}
+ else{$('#smT').textContent='Load a save code';$('#smD').textContent='Paste a save code. It goes into the pilot slot you picked'+(old?`, and replaces ${old.name}.`:'.');x.readOnly=false;x.value='';$('#smOk').textContent='Load'}
  $('#savem').hidden=false;if(mode==='copy'){x.focus();x.select()}}
 $('#oCode').onclick=()=>openSaveCode('copy');$('#oOut').onclick=()=>{if(started)save(true);setTimeout(()=>window.__vvSignOut&&window.__vvSignOut(),900)};$('#ldCode').onclick=()=>openSaveCode('load');$('#smC').onclick=()=>{$('#savem').hidden=true};
 $('#smOk').onclick=()=>{const x=$('#smX');if(smMode==='copy'){x.select();const done=()=>{$('#smE').style.color='#5fe08a';$('#smE').textContent='Copied.'};try{navigator.clipboard.writeText(x.value).then(done,()=>{document.execCommand('copy');done()})}catch(e){try{document.execCommand('copy');done()}catch(e2){$('#smE').textContent='Select the text and copy it by hand.'}}return}
  let o;try{o=migrate(dec(x.value));if(!o||!o.name||!FAC[o.fac])throw 0}catch(e){$('#smE').style.color='#ff6b6b';$('#smE').textContent='That code isn\'t a valid save code.';return}
  o.saved=Date.now();const j=JSON.stringify(o);try{localStorage.setItem(VVSAVE(),j)}catch(e){}if(typeof CL!=='undefined'&&CL.st==='on'){CL.conflict=false;cloudPush(j,true)}$('#savem').hidden=true;setupStart();$('#contInfo').textContent='Save code loaded. '+$('#contInfo').textContent};
-/* ===== cloud save: one private slot per account ===== */
-const CL={t0:Date.now(),adopt:false,st:'wait',db:null,ref:null,last:'',up:0,busy:false,pend:null,conflict:false,cloudT:0};
+/* ===== cloud save: three private slots per account (save, save2, save3). CS holds each slot's own state; CL reads and writes the slot in use ===== */
+const CS=[0,1,2].map(()=>({adopt:false,st:'wait',why:'',ref:null,last:'',up:0,busy:false,pend:null,conflict:false,cloudT:0,baseT:0})),CL={t0:Date.now(),db:null,uid:null};
+for(const k in CS[0])Object.defineProperty(CL,k,{get:()=>CS[SLOT][k],set:v=>{CS[SLOT][k]=v}});
 function cloudUI(){const a=$('#cloudSt'),b=$('#oCloud');let t='',c='';
  if(CL.st==='wait'){t='Cloud save: connecting…'}else if(CL.st==='on'){if(CL.conflict){t='Cloud save paused: a newer save is in your account. Log out, then tap Continue to load it.';c='warn'}else{t='Cloud save: on — your progress follows your account to any device.';c='on'}}
  else if(CL.st==='err'){t='Cloud save: can\'t reach it right now. Saving on this device; it will retry.'+(CL.why?` (${CL.why})`:'');c='warn'}else{t='Cloud save: off. Saving on this device only.';c='warn'}
  for(const el of[a,b]){if(!el)continue;el.textContent=t;el.className='cloudSt '+c}chk()}
-function cloudPush(j,force){if(CL.st!=='on'||CL.conflict||!CL.ref||j===CL.last)return;if(!force&&Date.now()-CL.up<15000){CL.pend=j;return}if(CL.busy){CL.pend=j;return}
- CL.busy=true;CL.pend=null;let t=S&&started?S.saved:0;if(!t)try{t=JSON.parse(j).saved}catch(e){}t=t||Date.now();CL.ref.set({s:j,t,v:1}).then(()=>{CL.last=j;CL.up=Date.now();CL.cloudT=t}).catch(()=>{}).finally(()=>{CL.busy=false;if(CL.pend&&force){const q=CL.pend;CL.pend=null;cloudPush(q,true)}})}
-setInterval(()=>{if(CL.pend&&!CL.busy&&Date.now()-CL.up>=15000){const q=CL.pend;CL.pend=null;cloudPush(q)}},5000);
+function cloudPush(j,force,i=SLOT){const c=CS[i];if(c.st!=='on'||c.conflict||!c.ref||j===c.last)return;if(!force&&Date.now()-c.up<15000){c.pend=j;return}if(c.busy){c.pend=j;return}
+ c.busy=true;c.pend=null;let t=0;try{t=JSON.parse(j).saved}catch(e){}t=t||Date.now();c.ref.set({s:j,t,v:1}).then(()=>{c.last=j;c.up=Date.now();c.cloudT=t}).catch(()=>{}).finally(()=>{c.busy=false;if(c.pend&&force){const q=c.pend;c.pend=null;cloudPush(q,true,i)}})}
+setInterval(()=>CS.forEach((c,i)=>{if(c.pend&&!c.busy&&Date.now()-c.up>=15000){const q=c.pend;c.pend=null;cloudPush(q,false,i)}}),5000);
 async function cloudInit(){try{const w=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r('__to'),ms))]);
   const db=window.claude&&window.claude.use?await w(window.claude.use('db'),20000):null,us=window.claude&&window.claude.use?await w(window.claude.use('user'),20000):null;
-  if(!db||!us||db==='__to'||us==='__to'){CL.st='off';cloudUI();return}
-  const id=await w(us.id(),10000);if(!id||id==='__to'){CL.st='off';cloudUI();return}
-  CL.db=db;CL.uid=id;CL.ref=db.collection('data/users/'+id).doc('save');await cloudFetch()}catch(e){CL.st='err';cloudUI();setTimeout(cloudInit,30000)}}
-async function cloudFetch(){let snap;try{snap=await Promise.race([CL.ref.get(),new Promise((_,j)=>setTimeout(()=>j('timed out'),15000))])}catch(e){CL.why=String(e&&(e.code||e.message)||e).slice(0,60);CL.st='err';cloudUI();setTimeout(cloudFetch,30000);return}CL.why='';
- if(snap.metadata&&snap.metadata.fromCache&&!snap.exists){CL.st='err';cloudUI();setTimeout(cloudFetch,30000);return}
- CL.st='on';const local=loadSave(),lt=started?(CL.baseT||0):((local&&local.saved)||0);
- if(snap.exists){const d=snap.data();let cs=null;try{cs=migrate(JSON.parse(d.s))}catch(e){}CL.cloudT=d.t||0;
-  if(cs&&(CL.adopt||CL.cloudT>lt+1000)){CL.adopt=false;if(started){CL.conflict=true;log('A newer save of yours is in the cloud. Log out, then tap Continue to load it.','#ffd166')}else{try{localStorage.setItem(VVSAVE(),d.s)}catch(e){}CL.last=d.s}}
-  else if(started){save(true)}else if(local){cloudPush(JSON.stringify(local),true)}}
- else if(started)save(true);else if(local)cloudPush(JSON.stringify(local),true);
- if(!started)setupStart();else cloudUI()}
-cloudUI();addEventListener('vv-login',e=>{VVSLOT='vv-save-'+e.detail.name;if(!$('#nameIn').value)$('#nameIn').value=e.detail.disp;setupStart();chk();cloudInit()},{once:true});
+  const off=()=>{CS.forEach(c=>{c.st='off'});if(!started)setupStart();else cloudUI()};if(!db||!us||db==='__to'||us==='__to')return off();
+  const id=await w(us.id(),10000);if(!id||id==='__to')return off();
+  CL.db=db;CL.uid=id;CS.forEach((c,i)=>{c.ref=db.collection('data/users/'+id).doc(i?'save'+(i+1):'save')});await Promise.all(CS.map((c,i)=>cloudFetch(i)))}catch(e){CS.forEach(c=>{c.st='err'});cloudUI();setTimeout(cloudInit,30000)}}
+async function cloudFetch(i){const c=CS[i],on=()=>started&&i===SLOT,ui=()=>{if(!started)setupStart();else cloudUI()};if(!c.ref)return;let snap;try{snap=await Promise.race([c.ref.get(),new Promise((_,j)=>setTimeout(()=>j('timed out'),15000))])}catch(e){c.why=String(e&&(e.code||e.message)||e).slice(0,60);c.st='err';ui();setTimeout(()=>cloudFetch(i),30000);return}c.why='';
+ if(snap.metadata&&snap.metadata.fromCache&&!snap.exists){c.st='err';ui();setTimeout(()=>cloudFetch(i),30000);return}
+ c.st='on';const local=loadSlot(i),lt=on()?(c.baseT||0):((local&&local.saved)||0);
+ if(snap.exists){const d=snap.data();let cs=null;try{cs=migrate(JSON.parse(d.s))}catch(e){}c.cloudT=d.t||0;
+  if(cs&&(c.adopt||c.cloudT>lt+1000)){c.adopt=false;if(on()){c.conflict=true;log('A newer save of yours is in the cloud. Log out, then tap Continue to load it.','#ffd166')}else{try{localStorage.setItem(slotKey(i),d.s)}catch(e){}c.last=d.s}}
+  else if(on()){save(true)}else if(local){cloudPush(JSON.stringify(local),true,i)}}
+ else if(on())save(true);else if(local)cloudPush(JSON.stringify(local),true,i);
+ ui()}
+cloudUI();addEventListener('vv-login',e=>{VVSLOT='vv-save-'+e.detail.name;try{SLOT=Math.min(NSLOT-1,Math.max(0,+localStorage.getItem('vv-slot-'+e.detail.name)|0))}catch(_){}if(!$('#nameIn').value)$('#nameIn').value=e.detail.disp;setupStart();chk();cloudInit()},{once:true});
 setupStart();resize();
 let lastT=performance.now()/1000;
 /* ===== quest board: level-gated contracts with mixed objectives, conditions and varied rewards ===== */
